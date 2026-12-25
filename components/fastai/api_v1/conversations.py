@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from fastai.api_v1.dependencies import CurrentUserDep
+from fastai.auth.dependencies import CurrentUserDep
 from fastai.chats.models import Conversation, Message
 from fastai.chats.schemas import (
     ConversationBase,

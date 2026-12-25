@@ -83,6 +83,26 @@ class TestRegister:
         _assert_cookie_is_httponly(response)
 
     @pytest.mark.asyncio
+    async def test_cannot_self_register_as_admin(
+        self, api_v1_client: AsyncClient
+    ) -> None:
+        response = await api_v1_client.post(
+            "/auth/register",
+            json={
+                "email": "sneaky@example.com",
+                "password": TEST_PASSWORD,
+                "is_admin": True,
+            },
+        )
+        assert response.status_code == 201
+
+        token = response.json()["access_token"]
+        me = await api_v1_client.get(
+            "/auth/me", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert me.json()["is_admin"] is False
+
+    @pytest.mark.asyncio
     async def test_duplicate_email_returns_409(
         self, api_v1_client: AsyncClient, registered_user: User
     ) -> None:

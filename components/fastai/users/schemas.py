@@ -26,11 +26,13 @@ class UserBase(SQLModel):
     avatar_url: str | None = None
 
 
-class UserCreate(UserBase):
-    """Schema for creating a new user. Accepts password, no id/timestamps."""
+class UserRegister(UserBase):
+    """Schema for public self-registration.
+
+    Must not contain privileged fields such as ``is_admin``.
+    """
 
     password: str
-    is_admin: bool = False
 
     @field_validator("password")
     @classmethod
@@ -41,6 +43,12 @@ class UserCreate(UserBase):
         if len(v) > 128:
             raise ValueError("Password must be at most 128 characters")
         return v
+
+
+class UserCreate(UserRegister):
+    """Schema for trusted creation of a user, including privileged fields."""
+
+    is_admin: bool = False
 
 
 class AuthenticatedUser(SQLModel):

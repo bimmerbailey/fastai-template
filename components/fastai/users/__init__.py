@@ -4,6 +4,7 @@ from fastai.users.schemas import (
     UserBase,
     UserCreate,
     UserRead,
+    UserRegister,
     UserUpdate,
 )
 
@@ -13,5 +14,6 @@ __all__ = [
     "UserBase",
     "UserCreate",
     "UserRead",
+    "UserRegister",
     "UserUpdate",
 ]

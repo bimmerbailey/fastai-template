@@ -9,9 +9,9 @@ from fastai.agents.schemas import ChatRequest, ChatResponse, ChatUsage
 from fastai.api_v1.dependencies import (
     AgentDep,
     AgentSettingsDep,
-    CurrentUserDep,
     KnowledgeBaseDep,
 )
+from fastai.auth.dependencies import CurrentUserDep
 from fastai.chats.models import Conversation, Message
 from fastai.chats.schemas import (
     ConversationCreate,
