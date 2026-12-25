@@ -7,8 +7,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from faststream.nats import NatsBroker, TestNatsBroker
 from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr
 
 from fastai.admin_v1.core import init_admin_v1_app
+from fastai.auth.settings import AuthSettings
+from fastai.auth.token_service import TokenService
 from fastai.database.core import PostgresSettings
 from fastai.documents.models import Document
 from fastai.documents.schemas import DocumentCreate
@@ -26,18 +29,33 @@ async def event_publisher() -> AsyncGenerator[EventPublisher, None]:
         yield EventPublisher(settings, broker=test_broker)
 
 
+@pytest.fixture
+def auth_settings() -> AuthSettings:
+    """JWT settings shared by the app and the tokens minted in tests."""
+    return AuthSettings(
+        secret_key=SecretStr("test-secret-key-at-least-32-characters-long")
+    )
+
+
+@pytest.fixture
+def token_service(auth_settings: AuthSettings) -> TokenService:
+    return TokenService(auth_settings)
+
+
 @pytest_asyncio.fixture
 async def app(
     test_db_settings: PostgresSettings,
     test_db_engine,
     storage_settings: StorageSettings,
     event_publisher: EventPublisher,
+    auth_settings: AuthSettings,
 ) -> AsyncGenerator[FastAPI, None]:
     """Create FastAPI test application with storage configured."""
     application = init_admin_v1_app(
         test_db_engine,
         storage_settings=storage_settings,
         event_publisher=event_publisher,
+        auth_settings=auth_settings,
     )
     yield application
 
@@ -49,10 +67,25 @@ def client(app: FastAPI) -> TestClient:
 
 
 @pytest_asyncio.fixture
-async def admin_client(app: FastAPI) -> AsyncGenerator[AsyncClient, None]:
-    """Create asynchronous test client."""
+async def anonymous_client(app: FastAPI) -> AsyncGenerator[AsyncClient, None]:
+    """Create asynchronous test client without credentials."""
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as ac:
+        yield ac
+
+
+@pytest_asyncio.fixture
+async def admin_client(
+    app: FastAPI, create_user, token_service: TokenService
+) -> AsyncGenerator[AsyncClient, None]:
+    """Create asynchronous test client authenticated as an admin."""
+    admin = await create_user(email="admin@example.com", admin=True)
+    token = token_service.create_access_token(admin.id, scopes=["admin"])
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://testserver",
+        headers={"Authorization": f"Bearer {token}"},
     ) as ac:
         yield ac
 

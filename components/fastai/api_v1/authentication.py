@@ -8,7 +8,8 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.params import Body
 from fastapi.security import OAuth2PasswordRequestForm
 
-from fastai.api_v1.dependencies import AuthSettingsDep, CurrentUserDep, TokenServiceDep
+from fastai.api_v1.dependencies import AuthSettingsDep
+from fastai.auth.dependencies import CurrentUserDep, TokenServiceDep
 from fastai.auth.models import RefreshToken
 from fastai.auth.schemas import OAuth2PasswordRequestBody, TokenResponse
 from fastai.auth.settings import AuthSettings
@@ -20,7 +21,7 @@ from fastai.users.exceptions import (
     UserStatusError,
 )
 from fastai.users.models import User
-from fastai.users.schemas import UserCreate, UserRead
+from fastai.users.schemas import UserCreate, UserRead, UserRegister
 from fastai.utils.dependencies import SessionDep
 
 logger = structlog.stdlib.get_logger(__name__)
@@ -124,7 +125,7 @@ async def me(
 async def register(
     response: Response,
     session: SessionDep,
-    user_in: Annotated[UserCreate, Body()],
+    user_in: Annotated[UserRegister, Body()],
     auth_settings: AuthSettingsDep,
     token_service: TokenServiceDep,
 ) -> TokenResponse:
@@ -139,7 +140,7 @@ async def register(
             detail="A user with this email already exists.",
         )
 
-    user = await User.create(session, user_in)
+    user = await User.create(session, UserCreate(**user_in.model_dump()))
 
     logger.info("User registered", user_id=str(user.id), email=user.email)
     return await _issue_tokens(session, user, token_service, response, auth_settings)
